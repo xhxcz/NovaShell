@@ -133,7 +133,7 @@ h2.title{
   display:inline-flex;align-items:center;justify-content:center;gap:10px;
   height:50px;padding:0 26px;border-radius:12px;font-size:14.5px;font-weight:500;
   transition:transform .25s var(--ease),box-shadow .3s var(--ease),background .25s var(--ease);
-  white-space:nowrap;
+  white-space:nowrap;font-family:inherit;cursor:pointer;
 }
 .btn-primary{
   background:linear-gradient(180deg,#9A8CFF,#7864F0);
@@ -305,6 +305,59 @@ footer{border-top:1px solid var(--line);padding:44px 28px 60px}
   .card:hover,.btn-primary:hover,.btn-ghost:hover{transform:none}
 }
 
+/* ---------- 软件介绍弹层 ---------- */
+.intro-overlay{
+  position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;
+  padding:24px;background:rgba(5,5,8,.76);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+.intro-overlay.is-open{display:flex}
+.intro-panel{
+  width:100%;max-width:780px;max-height:86vh;display:flex;flex-direction:column;
+  border:1px solid var(--line-strong);border-radius:20px;overflow:hidden;
+  background:linear-gradient(180deg,#101016,#0A0A0E);
+  box-shadow:0 60px 140px -50px rgba(0,0,0,.95),0 0 0 1px rgba(255,255,255,.03) inset;
+  animation:panelIn .32s var(--ease) both;
+}
+@keyframes panelIn{from{opacity:0;transform:translateY(14px) scale(.99)}to{opacity:1;transform:none}}
+.intro-head{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:20px 26px;border-bottom:1px solid var(--line);
+}
+.intro-head .k{display:block;font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+.intro-head .t{display:block;font-size:15.5px;font-weight:700;margin-top:5px;letter-spacing:.01em}
+.intro-close{
+  width:32px;height:32px;flex:none;border-radius:9px;border:1px solid var(--line);
+  background:transparent;color:var(--muted);font-size:17px;line-height:1;cursor:pointer;
+  display:grid;place-items:center;transition:color .2s var(--ease),border-color .2s var(--ease),background .2s var(--ease);
+  font-family:inherit;
+}
+.intro-close:hover{color:var(--text);border-color:var(--line-strong);background:rgba(255,255,255,.05)}
+.intro-body{padding:26px;overflow-y:auto;scrollbar-width:thin}
+.intro-body::-webkit-scrollbar{width:6px}
+.intro-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:3px}
+.intro-body h5{
+  font-size:11px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--dim);margin:28px 0 10px;
+}
+.intro-body h5:first-child{margin-top:0}
+.intro-body p{font-size:14px;color:#B4B4C2;line-height:1.95}
+.intro-body p + p{margin-top:12px}
+.intro-body p.lead-line{font-size:15.5px;color:var(--text);line-height:1.9}
+.intro-body .kv{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin-top:14px;
+  border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--line);
+}
+.intro-body .kv div{background:#0C0C11;padding:14px 16px}
+.intro-body .kv span.k2{display:block;font-size:11px;color:var(--dim);letter-spacing:.04em}
+.intro-body .kv span.v2{display:block;font-size:13.5px;color:var(--text);margin-top:5px;font-weight:500}
+.intro-foot{
+  display:flex;align-items:center;justify-content:flex-end;gap:12px;
+  padding:16px 26px;border-top:1px solid var(--line);background:rgba(255,255,255,.014);
+}
+.intro-foot .btn{height:42px;padding:0 22px;font-size:13.5px;border-radius:10px}
+body.is-locked{overflow:hidden}
+
 /* ---------- 响应式 ---------- */
 @media (max-width:960px){
   .grid9{grid-template-columns:repeat(2,1fr)}
@@ -332,6 +385,12 @@ footer{border-top:1px solid var(--line);padding:44px 28px 60px}
   .stat .num{font-size:27px}
   .meta-row{gap:14px;font-size:12px}
   .hero h1{letter-spacing:-.03em}
+  .intro-overlay{padding:14px}
+  .intro-panel{max-height:92vh;border-radius:16px}
+  .intro-head,.intro-body,.intro-foot{padding-left:20px;padding-right:20px}
+  .intro-body .kv{grid-template-columns:1fr}
+  .intro-foot{flex-wrap:wrap}
+  .intro-foot .btn{flex:1}
 }
 </style>
 <noscript><style>.reveal{opacity:1;transform:none}</style></noscript>
@@ -387,6 +446,7 @@ footer{border-top:1px solid var(--line);padding:44px 28px 60px}
       <a class="btn btn-primary" href="https://github.com/xhxcz/NovaShell/releases/latest">
         下载 NovaShell.exe
       </a>
+      <button class="btn btn-ghost" type="button" id="btnIntro">软件介绍</button>
     </div>
 
     <div class="meta-row">
@@ -649,6 +709,77 @@ footer{border-top:1px solid var(--line);padding:44px 28px 60px}
   </section>
 </main>
 
+<!-- ===== 软件介绍弹层 ===== -->
+<div class="intro-overlay" id="introOverlay" aria-hidden="true">
+  <div class="intro-panel" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+    <div class="intro-head">
+      <div>
+        <span class="k">About NovaShell</span>
+        <span class="t" id="introTitle">软件介绍</span>
+      </div>
+      <button class="intro-close" type="button" id="introClose" aria-label="关闭">×</button>
+    </div>
+
+    <div class="intro-body">
+      <h5>这是什么</h5>
+      <p class="lead-line">
+        NovaShell 是一个用 Rust 编写的 Windows 桌面外壳。它把任务栏、文件管理器、全盘搜索这些每天都要碰的东西，
+        用原生 Win32 与 GDI 重新实现了一遍，再收进同一个 exe 里。
+      </p>
+      <p>
+        它不做「美化」。换图标、套皮肤、改注册表，那只是给旧界面刷漆；NovaShell 是重画。
+        窗口、列表、曲线、矩形树图全部由程序自己绘制，所以它里面没有 Chromium，也没有 WebView2，体积停在 1.3 MB。
+      </p>
+
+      <h5>为什么会有它</h5>
+      <p>
+        常见的系统增强工具，大多建立在 .NET 或 Web 技术栈之上：功能确实齐全，代价是一个动辄上百兆的运行时、
+        一份常驻后台的服务，以及一层说不清楚的内存占用。而系统自带的资源管理器与任务栏，年复一年只做小幅改动。
+      </p>
+      <p>
+        NovaShell 想验证一个更朴素的想法：如果直接和操作系统对话，这些东西能不能做得又小又利落。
+      </p>
+
+      <h5>它包含什么</h5>
+      <p>
+        顶栏（可替代系统任务栏）、标签式文件管理器、基于 NTFS MFT 的全盘搜索、任务管理器、磁盘清理、
+        磁盘空间地图、看图、控制中心——九件工具，共用同一份配置、主题与日志。
+        没有插件目录，没有子进程，没有 DLL 依赖，删掉那个 exe 就等于彻底卸载。
+      </p>
+
+      <h5>技术选择</h5>
+      <div class="kv">
+        <div><span class="k2">语言</span><span class="v2">Rust 2021</span></div>
+        <div><span class="k2">界面</span><span class="v2">native-windows-gui + 自绘 GDI</span></div>
+        <div><span class="k2">系统调用</span><span class="v2">winapi，直连 Win32</span></div>
+        <div><span class="k2">产物</span><span class="v2">PE32+ 单文件，约 1.3 MB</span></div>
+        <div><span class="k2">运行时依赖</span><span class="v2">无 .NET / Electron / VC++</span></div>
+        <div><span class="k2">网络行为</span><span class="v2">不联网，无遥测</span></div>
+      </div>
+
+      <h5>边界，也写在这里</h5>
+      <p>
+        只支持 Windows 10 / 11 的 x64 版本。接管桌面外壳属于对系统的改动，所以安装流程要求先阅读协议、
+        自动创建系统还原点，并提供一键恢复；这些不是装饰，是留给你的退路。
+      </p>
+      <p>
+        磁盘清理删除的缓存不进入回收站，还原点也无法恢复被清理的文件内容。任何数据损失由使用者自行判断与承担。
+      </p>
+
+      <h5>适合谁</h5>
+      <p>
+        愿意为几百兆内存和一份后台服务做减法的人；习惯键盘、右键与快捷键的人；
+        以及想看清一个 Windows 外壳究竟由哪些零件拼成的人。
+      </p>
+    </div>
+
+    <div class="intro-foot">
+      <button class="btn btn-ghost" type="button" id="introClose2">关闭</button>
+      <a class="btn btn-primary" href="https://github.com/xhxcz/NovaShell/releases/latest">去下载</a>
+    </div>
+  </div>
+</div>
+
 <footer>
   <div class="foot">
     <div>
@@ -669,6 +800,43 @@ footer{border-top:1px solid var(--line);padding:44px 28px 60px}
 <script>
 (function () {
   "use strict";
+
+  // 软件介绍弹层
+  var overlay = document.getElementById("introOverlay");
+  var btnIntro = document.getElementById("btnIntro");
+  var lastFocus = null;
+
+  function openIntro() {
+    if (!overlay) return;
+    lastFocus = document.activeElement;
+    overlay.classList.add("is-open");
+    overlay.setAttribute("aria-hidden", "false");
+    document.body.classList.add("is-locked");
+    var c = document.getElementById("introClose");
+    if (c) { try { c.focus({ preventScroll: true }); } catch (err) { c.focus(); } }
+  }
+
+  function closeIntro() {
+    if (!overlay) return;
+    overlay.classList.remove("is-open");
+    overlay.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("is-locked");
+    if (lastFocus && lastFocus.focus) { lastFocus.focus(); }
+  }
+
+  if (btnIntro) { btnIntro.addEventListener("click", openIntro); }
+  ["introClose", "introClose2"].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) { el.addEventListener("click", closeIntro); }
+  });
+  if (overlay) {
+    overlay.addEventListener("click", function (e) {
+      if (e.target === overlay) { closeIntro(); }
+    });
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && overlay && overlay.classList.contains("is-open")) { closeIntro(); }
+  });
 
   // 滚动入场
   var items = document.querySelectorAll(".reveal");
