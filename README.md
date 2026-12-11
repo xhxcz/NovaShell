@@ -8,6 +8,8 @@
 
 > 用 Rust 重写的 Windows 桌面外壳套件。**一个 exe，9 个组件，零运行时依赖**（不依赖 .NET / Electron / WebView2）。
 
+[**项目主页**](https://xhxcz.github.io/NovaShell/) · [**下载最新版**](https://github.com/xhxcz/NovaShell/releases/latest) · [**问题反馈**](https://github.com/xhxcz/NovaShell/issues)
+
 NovaShell 是一个"把 Windows 换成更轻的外壳"的工具：用原生 Win32 + GDI 自绘的顶栏与文件管理器替代资源管理器和系统任务栏，并提供全盘搜索、任务管理器、磁盘清理、空间地图、看图与统一设置中心。
 
 作者：**xhxcz**（cuhan2026@163.com）

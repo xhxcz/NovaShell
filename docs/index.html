@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NovaShell — 给 Windows 换一个更轻的外壳</title>
+<meta name="description" content="NovaShell 是用 Rust 重写的 Windows 桌面外壳套件：顶栏任务栏、标签式文件管理器、NTFS 全盘搜索、任务管理器、磁盘清理、空间地图、看图。1.3MB 单文件 exe，无 .NET / Electron。">
+<link rel="preconnect" href="https://miaoda.feishu.cn">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap">
+<style>
+:root{
+  --bg:#08080B;
+  --bg-2:#0C0C10;
+  --line:rgba(255,255,255,.09);
+  --line-strong:rgba(255,255,255,.16);
+  --text:#EDEDF2;
+  --muted:#9C9CAD;
+  --dim:#6A6A7A;
+  --accent:#8B7BFF;
+  --accent-soft:rgba(139,123,255,.14);
+  --ok:#4ADE80;
+  --radius:18px;
+  --max:1120px;
+  --ease:cubic-bezier(.22,.61,.36,1);
+  --font:"Noto Sans SC","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--font);
+  font-weight:400;
+  line-height:1.7;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+::selection{background:rgba(139,123,255,.28);color:#fff}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+
+/* ---------- 背景光晕与网格 ---------- */
+.backdrop{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.backdrop .grid{
+  position:absolute;inset:-2px;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:72px 72px;
+  opacity:.35;
+  mask-image:radial-gradient(ellipse 80% 60% at 50% 0%,#000 20%,transparent 78%);
+  -webkit-mask-image:radial-gradient(ellipse 80% 60% at 50% 0%,#000 20%,transparent 78%);
+}
+.backdrop .glow{
+  position:absolute;top:-260px;left:50%;transform:translateX(-50%);
+  width:1100px;height:700px;
+  background:radial-gradient(closest-side,rgba(139,123,255,.22),rgba(139,123,255,.06) 55%,transparent 80%);
+  filter:blur(10px);
+}
+.wrap{position:relative;z-index:1}
+
+/* ---------- 导航 ---------- */
+header{
+  position:sticky;top:0;z-index:50;
+  backdrop-filter:blur(18px) saturate(140%);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);
+  background:rgba(8,8,11,.68);
+  border-bottom:1px solid rgba(255,255,255,.06);
+}
+.nav{
+  max-width:var(--max);margin:0 auto;padding:0 28px;height:66px;
+  display:flex;align-items:center;justify-content:space-between;gap:24px;
+}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.01em}
+.brand svg{display:block}
+.brand span.name{font-size:15px}
+.brand span.beta{
+  font-size:10px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px;
+}
+.nav-links{display:flex;align-items:center;gap:30px}
+.nav-links a{font-size:13.5px;color:var(--muted);transition:color .2s var(--ease)}
+.nav-links a:hover{color:var(--text)}
+.nav-cta{
+  font-size:13px;font-weight:500;padding:8px 16px;border-radius:999px;
+  border:1px solid var(--line-strong);color:var(--text);
+  transition:background .25s var(--ease),border-color .25s var(--ease);
+  display:inline-flex;align-items:center;gap:8px;
+}
+.nav-cta:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.3)}
+
+/* ---------- 通用 ---------- */
+.section{max-width:var(--max);margin:0 auto;padding:120px 28px 0}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:9px;
+  font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);
+}
+.eyebrow::before{content:"";width:22px;height:1px;background:var(--line-strong)}
+h2.title{
+  font-size:clamp(26px,3.4vw,40px);font-weight:700;letter-spacing:-.02em;line-height:1.3;
+  margin-top:18px;max-width:22ch;
+}
+.sub{color:var(--muted);font-size:15px;margin-top:16px;max-width:52ch;line-height:1.9}
+
+/* ---------- Hero ---------- */
+.hero{position:relative;padding:88px 28px 0;max-width:var(--max);margin:0 auto;text-align:center}
+.hero .tag{
+  display:inline-flex;align-items:center;gap:10px;
+  border:1px solid var(--line);border-radius:999px;padding:6px 14px 6px 8px;
+  font-size:12px;color:var(--muted);background:rgba(255,255,255,.02);
+}
+.hero .tag i{
+  font-style:normal;font-size:10px;letter-spacing:.08em;color:#0B0B10;
+  background:var(--accent);border-radius:999px;padding:2px 7px;font-weight:700;
+}
+.hero h1{
+  font-size:clamp(38px,6.6vw,74px);
+  line-height:1.1;letter-spacing:-.035em;font-weight:900;
+  margin:30px auto 0;max-width:16ch;
+}
+.hero h1 em{
+  font-style:normal;
+  background:linear-gradient(100deg,#C9C2FF 0%,#8B7BFF 46%,#5EEAD4 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.hero .en{
+  margin-top:22px;font-size:14px;color:var(--dim);letter-spacing:.12em;text-transform:uppercase;
+}
+.hero .lead{
+  margin:26px auto 0;max-width:44ch;color:#B6B6C4;font-size:16.5px;line-height:1.85;
+}
+.actions{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:38px;flex-wrap:wrap}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  height:50px;padding:0 26px;border-radius:12px;font-size:14.5px;font-weight:500;
+  transition:transform .25s var(--ease),box-shadow .3s var(--ease),background .25s var(--ease);
+  white-space:nowrap;
+}
+.btn-primary{
+  background:linear-gradient(180deg,#9A8CFF,#7864F0);
+  color:#0A0A10;font-weight:700;
+  box-shadow:0 10px 30px -12px rgba(139,123,255,.9),inset 0 1px 0 rgba(255,255,255,.4);
+}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 16px 38px -14px rgba(139,123,255,1),inset 0 1px 0 rgba(255,255,255,.5)}
+.btn-ghost{border:1px solid var(--line-strong);color:var(--text);background:rgba(255,255,255,.02)}
+.btn-ghost:hover{background:rgba(255,255,255,.06);transform:translateY(-2px)}
+.meta-row{
+  display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap;
+  margin-top:26px;font-size:12.5px;color:var(--dim);
+}
+.meta-row span{display:inline-flex;align-items:center;gap:7px}
+.dot{width:4px;height:4px;border-radius:50%;background:var(--dim)}
+
+/* ---------- 产品模拟窗口 ---------- */
+.mock-wrap{position:relative;margin:66px auto 0;max-width:1000px}
+.mock{
+  border:1px solid var(--line);border-radius:16px;overflow:hidden;
+  background:linear-gradient(180deg,#101016,#0B0B0F);
+  box-shadow:0 60px 120px -50px rgba(0,0,0,.95),0 0 0 1px rgba(255,255,255,.02) inset;
+}
+.mock-bar{
+  height:34px;display:flex;align-items:center;gap:8px;padding:0 14px;
+  border-bottom:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.02);
+}
+.tl{display:flex;gap:6px}
+.tl i{width:9px;height:9px;border-radius:50%;background:#2A2A33;display:block}
+.mock-title{font-size:11.5px;color:var(--dim);margin-left:8px;letter-spacing:.04em}
+.mock-body{display:grid;grid-template-columns:190px 1fr;min-height:330px}
+.mock-side{border-right:1px solid rgba(255,255,255,.06);padding:14px 12px;display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.012)}
+.side-item{
+  display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--muted);
+  padding:7px 9px;border-radius:8px;
+}
+.side-item.on{background:var(--accent-soft);color:#D9D3FF}
+.side-item b{width:14px;height:14px;border-radius:4px;background:rgba(255,255,255,.12);display:block;flex:none}
+.side-item.on b{background:var(--accent)}
+.mock-main{padding:16px 18px}
+.mock-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.mock-head .crumbs{font-size:12px;color:var(--dim);font-family:var(--mono)}
+.mock-head .pill{font-size:11px;color:#D9D3FF;background:var(--accent-soft);border-radius:999px;padding:3px 10px}
+.treemap{display:grid;grid-template-columns:2.1fr 1.2fr 1fr;grid-template-rows:repeat(3,64px);gap:7px}
+.tm{border-radius:8px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.06)}
+.tm b{position:absolute;left:9px;bottom:7px;font-size:10.5px;font-weight:500;color:rgba(255,255,255,.82);letter-spacing:.02em}
+.tm.a{grid-row:span 2;background:linear-gradient(140deg,rgba(139,123,255,.45),rgba(139,123,255,.16))}
+.tm.b{background:linear-gradient(140deg,rgba(94,234,212,.34),rgba(94,234,212,.1))}
+.tm.c{background:linear-gradient(140deg,rgba(250,204,21,.3),rgba(250,204,21,.08))}
+.tm.d{background:linear-gradient(140deg,rgba(248,113,113,.32),rgba(248,113,113,.08))}
+.tm.e{background:linear-gradient(140deg,rgba(96,165,250,.3),rgba(96,165,250,.08))}
+.tm.f{grid-column:3;background:rgba(255,255,255,.05)}
+.tm.g{grid-column:2 / span 2;background:rgba(255,255,255,.035)}
+.mock-foot{display:flex;gap:10px;margin-top:12px}
+.mf{height:6px;border-radius:3px;background:rgba(255,255,255,.07)}
+.mf.w1{width:26%}.mf.w2{width:18%}.mf.w3{width:32%}
+.mock-glow{
+  position:absolute;left:50%;bottom:-100px;transform:translateX(-50%);
+  width:70%;height:180px;background:radial-gradient(closest-side,rgba(139,123,255,.3),transparent);
+  filter:blur(40px);pointer-events:none;
+}
+
+/* ---------- 数据条 ---------- */
+.stats{
+  max-width:var(--max);margin:96px auto 0;padding:0 28px;
+  display:grid;grid-template-columns:repeat(4,1fr);
+  border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+}
+.stat{padding:34px 26px;border-right:1px solid var(--line)}
+.stat:last-child{border-right:none}
+.stat .num{font-size:34px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
+.stat .num span{font-size:15px;color:var(--muted);font-weight:500;margin-left:3px}
+.stat .lbl{font-size:12.5px;color:var(--dim);margin-top:8px;letter-spacing:.02em}
+
+/* ---------- 组件 ---------- */
+.grid9{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
+.card{
+  border:1px solid var(--line);border-radius:var(--radius);padding:26px 24px 24px;
+  background:linear-gradient(180deg,rgba(255,255,255,.028),rgba(255,255,255,.008));
+  transition:border-color .3s var(--ease),transform .3s var(--ease),background .3s var(--ease);
+  position:relative;overflow:hidden;
+}
+.card::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(320px circle at var(--mx,50%) var(--my,0%),rgba(139,123,255,.1),transparent 60%);
+  opacity:0;transition:opacity .35s var(--ease);
+}
+.card:hover{border-color:rgba(139,123,255,.34);transform:translateY(-3px)}
+.card:hover::after{opacity:1}
+.card .ico{
+  width:38px;height:38px;border-radius:10px;display:grid;place-items:center;
+  border:1px solid var(--line);background:rgba(255,255,255,.03);margin-bottom:18px;
+}
+.card h3{font-size:15.5px;font-weight:700;letter-spacing:.01em}
+.card .en-name{font-size:10.5px;color:var(--dim);letter-spacing:.14em;text-transform:uppercase;margin-top:5px;font-family:var(--mono)}
+.card p{font-size:13.5px;color:#9C9CAD;line-height:1.85;margin-top:12px}
+
+/* ---------- 三栏理由 ---------- */
+.why{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:56px;border-top:1px solid var(--line)}
+.why div{padding:36px 32px 0 0;border-right:1px solid var(--line)}
+.why div:last-child{border-right:none;padding-right:0}
+.why .n{font-family:var(--mono);font-size:11.5px;color:var(--accent);letter-spacing:.1em}
+.why h4{font-size:17px;font-weight:700;margin-top:14px;letter-spacing:-.01em}
+.why p{font-size:13.8px;color:var(--muted);margin-top:10px;line-height:1.9}
+
+/* ---------- 安全清单 ---------- */
+.safety{margin-top:56px;display:grid;grid-template-columns:1.15fr 1fr;gap:16px}
+.safe-item{
+  border:1px solid var(--line);border-radius:var(--radius);padding:26px;
+  background:rgba(255,255,255,.015);display:flex;gap:16px;align-items:flex-start;
+}
+.safe-item .tick{
+  width:22px;height:22px;border-radius:50%;flex:none;margin-top:2px;
+  border:1px solid rgba(74,222,128,.4);color:var(--ok);display:grid;place-items:center;font-size:12px;
+}
+.safe-item h4{font-size:14.5px;font-weight:700}
+.safe-item p{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.85}
+.safe-note{
+  grid-column:1 / -1;border:1px dashed rgba(139,123,255,.3);border-radius:14px;
+  padding:18px 22px;font-size:12.8px;color:#A9A6C6;background:rgba(139,123,255,.05);line-height:1.85;
+}
+
+/* ---------- 安装 ---------- */
+.steps{margin-top:48px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.step{border-left:1px solid var(--line-strong);padding:4px 0 4px 22px}
+.step .idx{font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.12em}
+.step h4{font-size:15px;font-weight:700;margin-top:10px}
+.step p{font-size:13.2px;color:var(--muted);margin-top:8px;line-height:1.85}
+.req{
+  margin-top:40px;display:flex;flex-wrap:wrap;gap:10px;
+}
+.chip{
+  font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;
+  padding:6px 13px;background:rgba(255,255,255,.02);
+}
+
+/* ---------- 结尾 CTA ---------- */
+.final{
+  margin-top:120px;text-align:center;padding:96px 28px;
+  border-top:1px solid var(--line);
+  position:relative;overflow:hidden;
+}
+.final::before{
+  content:"";position:absolute;left:50%;top:-120px;transform:translateX(-50%);
+  width:800px;height:400px;background:radial-gradient(closest-side,rgba(139,123,255,.18),transparent 70%);
+  pointer-events:none;
+}
+.final h2{font-size:clamp(28px,4vw,46px);font-weight:900;letter-spacing:-.03em;line-height:1.25;position:relative}
+.final p{color:var(--muted);font-size:14.5px;margin-top:18px;position:relative}
+
+/* ---------- 页脚 ---------- */
+footer{border-top:1px solid var(--line);padding:44px 28px 60px}
+.foot{
+  max-width:var(--max);margin:0 auto;display:flex;align-items:center;justify-content:space-between;
+  gap:20px;flex-wrap:wrap;font-size:12.5px;color:var(--dim);
+}
+.foot-links{display:flex;gap:22px;flex-wrap:wrap}
+.foot-links a{color:var(--muted);transition:color .2s}
+.foot-links a:hover{color:var(--text)}
+.foot .sep{opacity:.4}
+
+/* ---------- 入场动画 ---------- */
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.reveal.in{opacity:1;transform:none}
+
+@media (prefers-reduced-motion:reduce){
+  .reveal{opacity:1;transform:none;transition:none}
+  html{scroll-behavior:auto}
+  .card:hover,.btn-primary:hover,.btn-ghost:hover{transform:none}
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:960px){
+  .grid9{grid-template-columns:repeat(2,1fr)}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .stat:nth-child(2){border-right:none}
+  .stat:nth-child(1),.stat:nth-child(2){border-bottom:1px solid var(--line)}
+  .why{grid-template-columns:1fr}
+  .why div{border-right:none;border-bottom:1px solid var(--line);padding:28px 0}
+  .why div:last-child{border-bottom:none}
+  .safety{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr}
+  .mock-body{grid-template-columns:1fr}
+  .mock-side{display:none}
+  .nav-links{display:none}
+  .section{padding-top:84px}
+}
+@media (max-width:600px){
+  .hero{padding-top:56px}
+  .grid9{grid-template-columns:1fr}
+  .treemap{grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,56px)}
+  .tm.a{grid-row:span 1}
+  .tm.g{grid-column:1 / -1}
+  .stats{grid-template-columns:1fr 1fr}
+  .stat{padding:26px 16px}
+  .stat .num{font-size:27px}
+  .meta-row{gap:14px;font-size:12px}
+  .hero h1{letter-spacing:-.03em}
+}
+</style>
+<noscript><style>.reveal{opacity:1;transform:none}</style></noscript>
+</head>
+<body>
+
+<div class="backdrop" aria-hidden="true">
+  <div class="glow"></div>
+  <div class="grid"></div>
+</div>
+
+<header>
+  <nav class="nav">
+    <a class="brand" href="#top">
+      <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="1.2" y="1.2" width="29.6" height="29.6" rx="8.4" stroke="rgba(255,255,255,.22)" stroke-width="1.2"/>
+        <path d="M9 22.5V9.5L23 22.5V9.5" stroke="#8B7BFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="name">NovaShell</span>
+      <span class="beta">v1.0.1</span>
+    </a>
+    <div class="nav-links">
+      <a href="#components">组件</a>
+      <a href="#why">为什么更轻</a>
+      <a href="#safety">安全机制</a>
+      <a href="#install">安装</a>
+    </div>
+    <a class="nav-cta" href="https://github.com/xhxcz/NovaShell/releases/latest">
+      <span>下载</span>
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+        <path d="M6 1v7M2.5 5.2 6 8.7l3.5-3.5M1.5 10.5h9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </a>
+  </nav>
+</header>
+
+<main class="wrap" id="top">
+
+  <!-- ===== Hero ===== -->
+  <section class="hero">
+    <div class="tag"><i>1.3 MB</i><span>单文件 · 无 .NET · 无 Electron</span></div>
+
+    <h1>给 Windows<br>换一个<em>更轻的外壳</em></h1>
+
+    <p class="en">A Windows shell, reimagined in Rust.</p>
+
+    <p class="lead">
+      用原生 Win32 重写任务栏、文件管理器与全盘搜索。九个组件，一个 exe，
+      全部逻辑编译进同一个二进制——不装运行时，不留后台服务。
+    </p>
+
+    <div class="actions">
+      <a class="btn btn-primary" href="https://github.com/xhxcz/NovaShell/releases/latest">
+        下载 NovaShell.exe
+      </a>
+      <a class="btn btn-ghost" href="https://github.com/xhxcz/NovaShell">
+        查看源码
+      </a>
+    </div>
+
+    <div class="meta-row">
+      <span><span class="dot"></span>Windows 10 / 11 · x64</span>
+      <span><span class="dot"></span>Rust 原生实现</span>
+      <span><span class="dot"></span>MIT OR Apache-2.0</span>
+    </div>
+
+    <!-- 产品模拟 -->
+    <div class="mock-wrap reveal">
+      <div class="mock">
+        <div class="mock-bar">
+          <div class="tl"><i></i><i></i><i></i></div>
+          <span class="mock-title">NovaShell 磁盘空间地图</span>
+        </div>
+        <div class="mock-body">
+          <div class="mock-side">
+            <span class="side-item on"><b></b>此电脑</span>
+            <span class="side-item"><b></b>桌面</span>
+            <span class="side-item"><b></b>下载</span>
+            <span class="side-item"><b></b>文档</span>
+            <span class="side-item"><b></b>临时文件</span>
+            <span class="side-item"><b></b>磁盘 C:</span>
+          </div>
+          <div class="mock-main">
+            <div class="mock-head">
+              <span class="crumbs">C:\Users\xhxcz\Videos</span>
+              <span class="pill">126.4 GB</span>
+            </div>
+            <div class="treemap">
+              <div class="tm a"><b>Videos 62%</b></div>
+              <div class="tm b"><b>Archive</b></div>
+              <div class="tm c"><b>Photos</b></div>
+              <div class="tm d"><b>Cache</b></div>
+              <div class="tm e"><b>Projects</b></div>
+              <div class="tm g"><b>Others 41 items</b></div>
+            </div>
+            <div class="mock-foot">
+              <span class="mf w1"></span><span class="mf w2"></span><span class="mf w3"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="mock-glow"></div>
+    </div>
+  </section>
+
+  <!-- ===== 数据条 ===== -->
+  <section class="stats reveal" aria-label="关键数据">
+    <div class="stat"><div class="num">1.3<span>MB</span></div><div class="lbl">完整安装包体积</div></div>
+    <div class="stat"><div class="num">9<span>个</span></div><div class="lbl">共用同一 exe 的组件</div></div>
+    <div class="stat"><div class="num">0<span>依赖</span></div><div class="lbl">无 .NET / Electron / VC++</div></div>
+    <div class="stat"><div class="num">8<span>类</span></div><div class="lbl">可扫描的清理目标</div></div>
+  </section>
+
+  <!-- ===== 组件 ===== -->
+  <section class="section" id="components">
+    <span class="eyebrow">Components</span>
+    <h2 class="title">九个组件，同一种手感</h2>
+    <p class="sub">
+      全部由同一套 GDI 绘制层与配置系统驱动：深/浅主题、四种强调色、统一快捷键。
+      双击 exe 进入控制中心，也可以给任何组件单独建快捷方式。
+    </p>
+
+    <div class="grid9">
+      <article class="card reveal">
+        <div class="ico">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><rect x="1.5" y="1.5" width="15" height="4.5" rx="1.5" stroke="#C9C2FF" stroke-width="1.3"/><rect x="1.5" y="9" width="6" height="7.5" rx="1.5" stroke="#8B7BFF" stroke-width="1.3"/><rect x="10" y="9" width="6.5" height="7.5" rx="1.5" stroke="#8B7BFF" stroke-width="1.3"/></svg>
+        </div>
+        <h3>顶栏任务栏</h3>
+        <div class="en-name">topbar</div>
+        <p>注册为 AppBar 并预留桌面工作区，最大化窗口不会盖住它。开始菜单可搜索本机所有已安装程序。</p>
+      </article>
+
+      <article class="card reveal">
+        <div class="ico">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M1.8 5.2a1.6 1.6 0 0 1 1.6-1.6h3.3l1.6 2h7.9a1.6 1.6 0 0 1 1.6 1.6v6.6a1.6 1.6 0 0 1-1.6 1.6H3.4a1.6 1.6 0 0 1-1.6-1.6z" stroke="#C9C2FF" stroke-width="1.3"/><path d="M6.6 10.4h4.8" stroke="#8B7BFF" stroke-width="1.3" stroke-linecap="round"/></svg>
+        </div>
+        <h3>文件管理器</h3>
+        <div class="en-name">explorer</div>
+        <p>五个标签各带独立前进后退历史，四列可排序，内联新建与重命名，右键可删除到回收站。</p>
+      </article>
+
+      <article class="card reveal">
+        <div class="ico">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="8" cy="8" r="5.4" stroke="#C9C2FF" stroke-width="1.3"/><path d="m12.2 12.2 3.3 3.3" stroke="#8B7BFF" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+        <h3>全盘搜索</h3>
+        <div class="en-name">search</div>
+        <p>管理员权限下直接读 NTFS MFT，内存里完成匹配；普通权限自动切多线程遍历，结果流式返回。</p>
+      </article>
+
+      <article class="card reveal">
+        <div class="ico">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2 12.8 6 8l3.2 3.2L15.6 5" stroke="#8B7BFF" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 16h14" stroke="#C9C2FF" stroke-width="1.3" stroke-linecap="round" opacity=".6"/></svg>
+        </div>
+        <h3>任务管理器</h3>
+        <div class="en-name">taskmgr</div>
+        <p>进程列表按 CPU、内存排序并可搜索，性能页保留最近一分钟曲线，启动项可直接启停。</p>
+      </article>
+
+      <article class="card reveal">
+        <div class="ico">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 6.5h9.5M3 11.5h12" stroke="#C9C2FF" stroke-width="1.3" stroke-linecap="round"/><path d="m12 4 2.5 2.5L12 9" stroke="#8B7BFF" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="m13 9.5-2.5 2.5L13 14.5" stroke="#8B7BFF" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h3>磁盘清理</h3>
+        <div class="en-name">clean</div>
+        <p>先扫描再决定：八类目标各自显示体积与文件数，占用中的文件自动跳过，回收站走系统接口。</p>
+      </article>
+
+      <article class="card reveal">
+        <div class="ico">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><rect x="1.6" y="1.6" width="9" height="6.4" rx="1.4" stroke="#8B7BFF" stroke-width="1.3"/><rect x="12.2" y="1.6" width="4.2" height="15" rx="1.4" stroke="#C9C2FF" stroke-width="1.3"/><rect x="1.6" y="9.4" width="9" height="7.2" rx="1.4" stroke="#C9C2FF" stroke-width="1.3"/></svg>
+        </div>
+        <h3>磁盘空间地图</h3>
+        <div class="en-name">diskmap</div>
+        <p>矩形树图按类型着色，面积即体积。悬停看完整路径，点击任何方块进入下一层目录。</p>
+      </article>
+
+      <article class="card reveal">
+        <div class="ico">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><rect x="1.8" y="3.2" width="14.4" height="11.6" rx="2" stroke="#C9C2FF" stroke-width="1.3"/><circle cx="6.4" cy="7.4" r="1.3" stroke="#8B7BFF" stroke-width="1.2"/><path d="m3.4 13 4-3.6 3 2.6 2.4-2 2 1.8" stroke="#8B7BFF" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h3>看图</h3>
+        <div class="en-name">photos</div>
+        <p>PNG、JPEG、BMP、GIF、WebP、TIFF 全支持。滚轮缩放、旋转、幻灯片，透明图带棋盘底衬。</p>
+      </article>
+
+      <article class="card reveal">
+        <div class="ico">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="2.6" stroke="#8B7BFF" stroke-width="1.3"/><path d="M9 1.6v2M9 14.4v2M1.6 9h2M14.4 9h2M3.8 3.8l1.4 1.4M12.8 12.8l1.4 1.4M14.2 3.8l-1.4 1.4M5.2 12.8l-1.4 1.4" stroke="#C9C2FF" stroke-width="1.3" stroke-linecap="round"/></svg>
+        </div>
+        <h3>控制中心</h3>
+        <div class="en-name">settings</div>
+        <p>安装、卸载、接管与恢复、主题换色都在这一个窗口里。协议与还原点说明写在安装流程里。</p>
+      </article>
+
+      <article class="card reveal" style="display:flex;flex-direction:column;justify-content:center;background:linear-gradient(160deg,rgba(139,123,255,.12),rgba(139,123,255,.02));border-color:rgba(139,123,255,.24)">
+        <h3 style="font-size:16px">全部编译进一个 exe</h3>
+        <p style="margin-top:12px">组件不是插件、不是子进程、不读 DLL。删掉文件就彻底干净，不留任何服务。</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ===== 为什么更轻 ===== -->
+  <section class="section" id="why">
+    <span class="eyebrow">Why lighter</span>
+    <h2 class="title">不做壳子，直接和系统对话</h2>
+    <p class="sub">
+      同类工具常用 Web 技术栈套一层外壳，体积与内存随之上涨。NovaShell 走另一条路：全部界面由 GDI 绘制，数据直接来自系统接口。
+    </p>
+
+    <div class="why">
+      <div class="reveal">
+        <div class="n">01</div>
+        <h4>原生绘制，没有浏览器内核</h4>
+        <p>窗口、列表、曲线、树图全部是 Win32 控件与 GDI 绘制，没有 Chromium 也没有 WebView2，冷启动在毫秒级。</p>
+      </div>
+      <div class="reveal">
+        <div class="n">02</div>
+        <h4>搜索从文件系统索引读起</h4>
+        <p>直接向 NTFS 要 MFT 记录，不再一次次数十万个目录。权限不足时自动降级为多线程遍历，保证任何环境都能搜。</p>
+      </div>
+      <div class="reveal">
+        <div class="n">03</div>
+        <h4>一个进程，一个文件</h4>
+        <p>九个组件共用同一份配置、主题与日志。没有后台常驻服务，没有安装向导，卸载就是删掉那个 exe。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 安全机制 ===== -->
+  <section class="section" id="safety">
+    <span class="eyebrow">Safety</span>
+    <h2 class="title">动系统的地方，都留了退路</h2>
+    <p class="sub">
+      接管桌面外壳是有风险的操作。NovaShell 把每一步都做成可逆的，并且在动手之前先把话说清楚。
+    </p>
+
+    <div class="safety">
+      <div class="safe-item reveal">
+        <span class="tick">✓</span>
+        <div>
+          <h4>安装前自动创建系统还原点</h4>
+          <p>调用 Windows 原生还原点接口，名称固定为「NovaShell 安装前自动创建」。创建失败会给出错误码与原因，而不是静默跳过。</p>
+        </div>
+      </div>
+
+      <div class="safe-item reveal">
+        <span class="tick">✓</span>
+        <div>
+          <h4>安装前强制阅读协议</h4>
+          <p>不勾选「我已阅读并理解」就无法继续。协议写明数据丢失等风险由使用者自负，全文落盘到本机配置目录。</p>
+        </div>
+      </div>
+
+      <div class="safe-item reveal">
+        <span class="tick">✓</span>
+        <div>
+          <h4>改写 Shell 前先备份原值</h4>
+          <p>修改登录外壳前把原始值写入备份文件；「一键恢复系统」会还原 Shell、恢复任务栏、结束进程并拉起 explorer.exe。</p>
+        </div>
+      </div>
+
+      <div class="safe-item reveal">
+        <span class="tick">✓</span>
+        <div>
+          <h4>不联网，无遥测</h4>
+          <p>程序没有任何网络请求，不上传文件、不收集使用数据。全部配置存在本机 %LOCALAPPDATA%\NovaShell\ 下。</p>
+        </div>
+      </div>
+
+      <div class="safe-note">
+        提醒：磁盘清理删除的缓存不进入回收站，还原点也无法恢复被清理的文件内容。
+        接管桌面外壳前，建议自己再手动创建一个还原点。
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 安装 ===== -->
+  <section class="section" id="install">
+    <span class="eyebrow">Get started</span>
+    <h2 class="title">三步，从零到新的桌面</h2>
+
+    <div class="steps">
+      <div class="step reveal">
+        <div class="idx">STEP 01</div>
+        <h4>下载并运行</h4>
+        <p>从 Releases 取 <code>NovaShell.exe</code>，放到任意目录双击。首次运行遇到 SmartScreen 提示，点「更多信息 → 仍要运行」。</p>
+      </div>
+      <div class="step reveal">
+        <div class="idx">STEP 02</div>
+        <h4>阅读协议后安装</h4>
+        <p>在「组件」页勾选要用的组件，点安装。程序会先创建还原点，再把自身复制到用户目录，不写系统目录。</p>
+      </div>
+      <div class="step reveal">
+        <div class="idx">STEP 03</div>
+        <h4>按需接管外壳</h4>
+        <p>在「接管与恢复」里隐藏系统任务栏即可用顶栏替代。想退回，一键恢复系统，或直接删掉程序。</p>
+      </div>
+    </div>
+
+    <div class="req">
+      <span class="chip">Windows 10 / 11 · x64</span>
+      <span class="chip">无需 .NET / VC++ 运行库</span>
+      <span class="chip">建议 4 GB 内存以上</span>
+      <span class="chip">管理员权限仅用于还原点与接管</span>
+      <span class="chip">MIT OR Apache-2.0</span>
+    </div>
+  </section>
+
+  <!-- ===== 结尾 ===== -->
+  <section class="final">
+    <h2>把桌面交还给你的机器</h2>
+    <p>1.3 MB，一个文件，九件工具。不需要时就删掉它。</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="https://github.com/xhxcz/NovaShell/releases/latest">下载 NovaShell.exe</a>
+      <a class="btn btn-ghost" href="https://github.com/xhxcz/NovaShell">GitHub 仓库</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="foot">
+    <div>
+      <span>© 2026 xhxcz</span>
+      <span class="sep"> · </span>
+      <span>MIT OR Apache-2.0</span>
+      <span class="sep"> · </span>
+      <span>NovaShell 1.0.1</span>
+    </div>
+    <div class="foot-links">
+      <a href="https://github.com/xhxcz/NovaShell">源码</a>
+      <a href="https://github.com/xhxcz/NovaShell/releases">版本记录</a>
+      <a href="https://github.com/xhxcz/NovaShell/issues">问题反馈</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  // 滚动入场
+  var items = document.querySelectorAll(".reveal");
+  if (!("IntersectionObserver" in window)) {
+    items.forEach(function (el) { el.classList.add("in"); });
+    return;
+  }
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("in");
+        io.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+  items.forEach(function (el) { io.observe(el); });
+
+  // 卡片光斑跟随
+  document.querySelectorAll(".card").forEach(function (card) {
+    card.addEventListener("pointermove", function (e) {
+      var r = card.getBoundingClientRect();
+      card.style.setProperty("--mx", ((e.clientX - r.left) / r.width * 100) + "%");
+      card.style.setProperty("--my", ((e.clientY - r.top) / r.height * 100) + "%");
+    });
+  });
+
+  // 导航高亮当前区块
+  var links = Array.prototype.slice.call(document.querySelectorAll(".nav-links a"));
+  var sections = links.map(function (a) { return document.querySelector(a.getAttribute("href")); });
+  function sync() {
+    var pos = window.scrollY + 120;
+    var active = -1;
+    sections.forEach(function (s, i) {
+      if (s && s.offsetTop <= pos) active = i;
+    });
+    links.forEach(function (a, i) {
+      a.style.color = i === active ? "var(--text)" : "";
+    });
+  }
+  window.addEventListener("scroll", sync, { passive: true });
+  sync();
+})();
+</script>
+</body>
+</html>
