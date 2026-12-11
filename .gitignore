@@ -1,0 +1,7 @@
+# 构建产物
+/target/
+**/*.pdb
+**/*.rs.bk
+
+# 本地打包目录（Release 里放 exe，不进仓库）
+/dist/
