@@ -15,21 +15,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Setup MinGW
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: mingw-w64-x86_64-gcc
+          path-type: inherit
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-pc-windows-msvc
+          targets: x86_64-pc-windows-gnu
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
 
       - name: Build release
-        run: cargo build --release --target x86_64-pc-windows-msvc
+        run: cargo build --release --target x86_64-pc-windows-gnu
 
       - name: Show size
         shell: pwsh
         run: |
-          $exe = "target/x86_64-pc-windows-msvc/release/NovaShell.exe"
+          $exe = "target/x86_64-pc-windows-gnu/release/NovaShell.exe"
           $f = Get-Item $exe
           "NovaShell.exe: {0:N0} bytes ({1:N2} MB)" -f $f.Length, ($f.Length / 1MB)
 
@@ -37,7 +45,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item target/x86_64-pc-windows-msvc/release/NovaShell.exe dist/
+          Copy-Item target/x86_64-pc-windows-gnu/release/NovaShell.exe dist/
           Copy-Item README.md, LICENSE-MIT, LICENSE-APACHE dist/
           Compress-Archive -Path dist/* -DestinationPath NovaShell-win64.zip -Force
 
